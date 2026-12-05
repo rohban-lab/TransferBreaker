@@ -1,16 +1,22 @@
 # TransferBreaker: Breaking Adversarial Transferability in Fine-Tuned Speech Recognition
 
-Official implementation of **"Breaking Adversarial Transferability in Fine-Tuned Speech Recognition"** (NeurIPS 2026).
+<p align="center">
+  <a href="https://rohban-lab.github.io/TransferBreaker/"><img src="https://img.shields.io/badge/Project-Page-2f6feb.svg" alt="Project Page"></a>
+  <a href="https://openreview.net/forum?id=Hk5S6s2xN9"><img src="https://img.shields.io/badge/OpenReview-NeurIPS%202026-8c1b13.svg" alt="OpenReview"></a>
+  <a href="https://arxiv.org/abs/2610.09109"><img src="https://img.shields.io/badge/arXiv-2610.09109-b31b1b.svg" alt="arXiv"></a>
+</p>
 
+
+Official implementation of **[Breaking Adversarial Transferability in Fine-Tuned Speech Recognition](https://openreview.net/forum?id=Hk5S6s2xN9)** (NeurIPS 2026).
+ 
 > **Authors:** Mojtaba Nafez<strong>\*</strong>, Aref Mousavi<strong>\*</strong>, Mohammad Ebrahim Mahdavi, Mobina Poulaei, Kiarash Kiani Feriz, Mohammad Hossein Rohban  
 > <strong>\*</strong> Equal contribution.  
-
-**Links:** Paper and BibTeX coming soon.
-
+ 
+**Links:** [Project Page](https://rohban-lab.github.io/TransferBreaker/) · [arXiv](https://arxiv.org/abs/2610.09109) · [OpenReview](https://openreview.net/forum?id=Hk5S6s2xN9) · [BibTeX](#-citation) · [Poster](assets/transferbreaker_poster.pdf)
+ 
 <p align="center">
   <img src="assets/transferbreaker_overview.png" width="100%" alt="TransferBreaker framework">
 </p>
-
 
 ## 📖 Abstract
 
@@ -172,4 +178,14 @@ The same `options/train_conf.yaml`, `options/adv_gen_conf.yaml`, and `options/ev
 
 ## 📝 Citation
 
-The paper link and BibTeX entry will be added upon publication.
+If you find this paper and repository helpful in your research, please cite us:
+```bibtex
+@inproceedings{
+nafez2026transferbreaker,
+title={TransferBreaker: Breaking Adversarial Transferability in Fine-Tuned Speech Recognition},
+author={Mojtaba Nafez and Aref Mousavi and Mohammad Ebrahim Mahdavi and Mobina Poulaei and Kiarash Kiani Feriz and Mohammad Hossein Rohban},
+booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+year={2026},
+url={https://openreview.net/forum?id=Hk5S6s2xN9}
+}
+```
