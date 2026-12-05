@@ -85,7 +85,7 @@
   </div>
 
   <section id="tldr" style="padding-top:36px">
-    <p class="tldr">Fine-tuning a public ASR model and keeping it private does not protect it. Audio perturbed against the <strong>public base model</strong> breaks the private fine-tuned model too. <strong>TransferBreaker</strong> is a fine-tuning recipe that removes most of that transfer.</p>
+    <p class="tldr">Fine-tuning a public ASR model and keeping it private does not protect it. Adversarial audio crafted on the <strong>public base model</strong> also fools the private fine-tuned model. <strong>TransferBreaker</strong> is a fine-tuning framework that suppresses this transfer.</p>
     <div class="numbers">
       <div class="num"><span class="v"><span class="from">92.6</span><span class="arrow">→</span><span class="to">27.8</span></span><span class="l">Average adversarial WER (%), fine-tuned vs. TransferBreaker</span></div>
       <div class="num"><span class="v">42.8</span><span class="l">Average adversarial WER (%) of standard adversarial fine-tuning, the usual defense</span></div>
@@ -105,7 +105,7 @@
     <div class="section-head">
       <p class="eyebrow">The vulnerability</p>
       <h2>Attacks on the public model hit the private one</h2>
-      <p class="lede">Each row shows word error rate on clean audio (hollow dot) and on audio attacked through the public base model (filled dot). Ordinary fine-tuning jumps to 68–110% WER. TransferBreaker stays close to its clean score.</p>
+      <p class="lede">Each row shows word error rate on clean audio (hollow dot) and on adversarial audio crafted on the public base model (filled dot). Conventionally fine-tuned models reach 68–110% WER under attack. TransferBreaker substantially limits this degradation.</p>
     </div>
     <ul class="chart-legend">
       <li><span class="sw ft"></span>Fine-tuned (FT)</li>
@@ -278,15 +278,15 @@
         <ol class="flow">
           <li><span class="step">01</span><div><b>A public base model is fine-tuned privately</b><p>An organization adapts Whisper, Wav2Vec2 or MMS to its language and deploys it as a black box.</p></div></li>
           <li><span class="step">02</span><div><b>The attacker only has the base model</b><p>Full white-box access to the public weights, no queries to the deployed model.</p></div></li>
-          <li><span class="step">03</span><div><b>The perturbation transfers</b><p>δ is optimized on the base model and played to the target unchanged. It still breaks transcription.</p></div></li>
+          <li><span class="step">03</span><div><b>The perturbation transfers</b><p>δ is optimized on the base model and applied directly to the target model. It severely degrades transcription accuracy.</p></div></li>
         </ol>
       </div>
       <div>
-        <h3 style="margin-bottom:14px">What an attacked Whisper writes</h3>
+        <h3 style="margin-bottom:14px">How Whisper fails under attack</h3>
         <div class="transcript">
           <div class="row"><span class="who">Reference (Portuguese)</span><span class="ref">O comboio chegou à estação com dez minutos de atraso.</span></div>
           <div class="row"><span class="who">Transcript under attack</span><span class="adv">Legendas pela comunidade Amara.org. Obrigado por assistir.</span></div>
-          <p class="note">Autoregressive decoders fall back on their language prior and produce fluent, unrelated text, so nothing in the output signals that an error happened. CTC models (Wav2Vec2, MMS) fail differently, splitting words into fragments.</p>
+          <p class="note">Autoregressive decoders fall back on their language prior and produce fluent, unrelated text, making transcription errors difficult to detect. CTC models (Wav2Vec2, MMS) fail differently, splitting words into fragments.</p>
         </div>
       </div>
     </div>
@@ -296,7 +296,7 @@
     <div class="section-head">
       <p class="eyebrow">Method</p>
       <h2>Three parts, one fine-tuning objective</h2>
-      <p class="lede">TransferBreaker fine-tunes the target on a mix of clean audio and two kinds of adversarial audio, and anchors the target's latent space to the frozen base model.</p>
+      <p class="lede">TransferBreaker fine-tunes the target on a mix of clean audio and two kinds of adversarial audio, and aligns the target's latent representations with those of the frozen base model.</p>
     </div>
     <figure style="margin:0">
       <div class="plate overview-plate"><img src="static/images/transferbreaker_overview.webp" alt="TransferBreaker framework. Left: Base perturbations are generated with PGD on the frozen base model; HybridGrad perturbations combine base and target gradients. Right: training loop with task loss on clean and perturbed inputs plus Latent Jacobian Regularization between the base model's clean latent and the target model's adversarial latent." width="2048" height="1134"></div>
@@ -313,7 +313,7 @@
       <div class="component">
         <span class="tag">LJ-Regularization</span>
         <h3>Latent Jacobian Regularization</h3>
-        <p>Adversarial character errors grow with the distance between clean and adversarial latents. LJR pulls the target's latent for perturbed audio toward the base model's latent for clean audio.</p>
+        <p>Adversarial character errors grow with the distance between clean and adversarial latents. LJR aligns the target's adversarial representations with the base model's clean representations.</p>
         <div class="eq eq-ljr">\[ \mathcal{L}_{\text{LJR}} = \tfrac{1}{d}\,\big\| h_t(x+\delta) - h_b(x) \big\|_2^2 \]</div>
       </div>
       <div class="component">
@@ -336,7 +336,7 @@
     <div class="section-head">
       <p class="eyebrow">Results</p>
       <h2>Lowest adversarial error on every model and language</h2>
-      <p class="lede">Averaged over 12 model–language pairs. TransferBreaker gives up 2.5 points of clean WER against plain fine-tuning and is still better on clean audio than standard adversarial fine-tuning.</p>
+      <p class="lede">Averaged over 12 model–language pairs. TransferBreaker increases clean WER by just 2.5 points compared to standard fine-tuning and is still better on clean audio than standard adversarial fine-tuning.</p>
     </div>
 
     <div class="two-col">
@@ -391,8 +391,8 @@
   <section id="adaptive">
     <div class="section-head">
       <p class="eyebrow">Adaptive attacks</p>
-      <h2>Holding up when the attacker knows the defense</h2>
-      <p class="lede">The attacker applies the full TransferBreaker recipe to their own data (Multilingual LibriSpeech) to build a surrogate, then transfers attacks from it. HybridGrad-AFT is what closes most of this gap.</p>
+      <h2>Robustness against adaptive attacks</h2>
+      <p class="lede">The attacker applies the full TransferBreaker recipe to their own data (Multilingual LibriSpeech) to build a surrogate, then transfers attacks from it. HybridGrad-AFT substantially improves adaptive attack robustness.</p>
     </div>
     <div class="table-wrap">
       <table>
@@ -434,7 +434,7 @@
     <div class="findings" style="margin-top:44px">
       <div class="finding">
         <h3>Very low-resource languages</h3>
-        <p>With about 2.5 hours of Finnish and 2.3 hours of Vietnamese (Whisper Medium), the gains hold.</p>
+        <p>TransferBreaker remains effective with just 2.5 hours of Finnish and 2.3 hours of Vietnamese (Whisper Medium).</p>
         <div class="table-wrap" style="border-width:1px">
           <table class="mini-table">
             <thead><tr><th style="text-align:left">Base-Adv WER</th><th>FT</th><th class="ours">Ours</th></tr></thead>
@@ -446,7 +446,7 @@
         </div>
       </div>
       <div class="finding">
-        <h3>Compared with purification</h3>
+        <h3>Comparison with audio purification</h3>
         <p>Diffusion purification raises clean WER on Portuguese (Whisper Medium) to 29.4 and still leaves 54.4 under attack. A CleanUNet denoiser keeps clean WER but leaves 62.5 under attack. TransferBreaker: 15.1 clean, 21.7 under attack.</p>
       </div>
       <div class="finding">
