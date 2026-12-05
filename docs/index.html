@@ -1,10 +1,546 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <title>TransferBreaker</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TransferBreaker</title>
+<link rel="icon" type="image/svg+xml" href="static/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="static/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1f5a91">
+<meta name="description" content="TransferBreaker (NeurIPS 2026): a fine-tuning framework that suppresses the transfer of adversarial audio from public ASR models to privately fine-tuned models.">
+<meta property="og:title" content="Breaking Adversarial Transferability in Fine-Tuned Speech Recognition">
+<meta property="og:description" content="TransferBreaker cuts average adversarial WER from 92.6 to 27.8 across 3 languages and 4 ASR backbones. NeurIPS 2026.">
+<meta property="og:image" content="static/images/transferbreaker_overview.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="static/css/style.css">
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+    svg: { fontCache: "global" }
+  };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
 </head>
 <body>
-    <h1>TransferBreaker</h1>
-    <p>Project website coming soon.</p>
+
+<div class="frame">
+  <nav class="lab-bar" aria-label="Lab">
+    <span>RIML Lab · Sharif University of Technology · Tehran</span>
+    <a href="https://github.com/rohban-lab">github.com/rohban-lab</a>
+  </nav>
+
+  <header class="hero">
+    <p class="venue">NeurIPS 2026 · Main Track</p>
+    <h1><span class="name">TransferBreaker:</span> Breaking Adversarial Transferability in Fine-Tuned Speech Recognition</h1>
+
+    <ul class="authors" aria-label="Authors">
+      <li>Mojtaba Nafez<sup>1<span class="equal-marker">*</span></sup></li>
+      <li>Aref Mousavi<sup>2<span class="equal-marker">*</span></sup></li>
+      <li>Mohammad Ebrahim Mahdavi<sup>3</sup></li>
+      <li>Mobina Poulaei<sup>2</sup></li>
+      <li>Kiarash Kiani Feriz<sup>2</sup></li>
+      <li>Mohammad Hossein Rohban<sup>2</sup></li>
+    </ul>
+    <ul class="affils" aria-label="Affiliations">
+      <li><sup>1</sup>Idiap Research Institute &amp; EPFL</li>
+      <li><sup>2</sup>Sharif University of Technology</li>
+      <li><sup>3</sup>University of Isfahan</li>
+    </ul>
+    <p class="equal-note"><span class="equal-marker">*</span> Equal contribution</p>
+
+    <div class="links">
+      <a class="btn primary" href="https://arxiv.org/abs/2610.09109">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/><path d="M6 8.5h5M6 11h5"/></svg>
+        arXiv
+      </a>
+      <a class="btn" href="https://arxiv.org/pdf/2610.09109">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v8m0 0L5 7m3 3 3-3"/><path d="M2.5 11v2.5h11V11"/></svg>
+        PDF
+      </a>
+      <a class="btn" href="https://openreview.net/forum?id=Hk5S6s2xN9">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M5.5 8.2 7.2 9.8 10.6 6.3"/></svg>
+        OpenReview
+      </a>
+      <a class="btn" href="https://github.com/rohban-lab/TransferBreaker">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>
+        Code
+      </a>
+      <a class="btn" href="#bibtex">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2.5h7.5L13 5v8.5H3z"/><path d="M5.5 7h5M5.5 9.5h5"/></svg>
+        BibTeX
+      </a>
+    </div>
+  </header>
+
+  <div class="wave" aria-hidden="true">
+    <canvas id="wave"></canvas>
+    <p class="wave-legend">
+      <span class="k-clean">illustrative clean waveform</span>
+      <span class="k-delta">illustrative perturbation δ (27 dB SNR constraint, drawn ×4)</span>
+    </p>
+  </div>
+
+  <section id="tldr" style="padding-top:36px">
+    <p class="tldr">Fine-tuning a public ASR model and keeping it private does not protect it. Audio perturbed against the <strong>public base model</strong> breaks the private fine-tuned model too. <strong>TransferBreaker</strong> is a fine-tuning recipe that removes most of that transfer.</p>
+    <div class="numbers">
+      <div class="num"><span class="v"><span class="from">92.6</span><span class="arrow">→</span><span class="to">27.8</span></span><span class="l">Average adversarial WER (%), fine-tuned vs. TransferBreaker</span></div>
+      <div class="num"><span class="v">42.8</span><span class="l">Average adversarial WER (%) of standard adversarial fine-tuning, the usual defense</span></div>
+      <div class="num"><span class="v">3 × 4</span><span class="l">Languages (Polish, Portuguese, Arabic) × ASR backbones (Whisper, Wav2Vec2, MMS)</span></div>
+      <div class="num"><span class="v">≈82%</span><span class="l">Adversarial WER that still transfers after fine-tuning on 1,000 hours of speech</span></div>
+    </div>
+  </section>
+
+  <section id="abstract">
+    <div class="section-head"><p class="eyebrow">Abstract</p></div>
+    <div class="prose abstract">
+      <p>Many organizations fine-tune publicly available pretrained Automatic Speech Recognition (ASR) models and deploy them in black-box settings, assuming limited access provides protection. We show this assumption is fragile: adversarial perturbations crafted on the public base model transfer effectively to fine-tuned target models, severely degrading performance and posing concerns for safety-critical applications. We propose TransferBreaker, a unified fine-tuning framework that suppresses adversarial transfer by integrating Base Adversarial Fine-Tuning, which restricts adversarial training to base-effective perturbations; Latent Jacobian Regularization, which enforces latent-space invariance by suppressing adversarially sensitive directions; and HybridGrad-AFT, which improves robustness against adaptive attacks by interpolating transferable perturbations from base and target gradients. We theoretically justify all components and evaluate TransferBreaker across three languages and four large ASR models, reducing adversarial WER from 92.6 to 27.8.</p>
+    </div>
+  </section>
+
+  <section id="problem">
+    <div class="section-head">
+      <p class="eyebrow">The vulnerability</p>
+      <h2>Attacks on the public model hit the private one</h2>
+      <p class="lede">Each row shows word error rate on clean audio (hollow dot) and on audio attacked through the public base model (filled dot). Ordinary fine-tuning jumps to 68–110% WER. TransferBreaker stays close to its clean score.</p>
+    </div>
+    <ul class="chart-legend">
+      <li><span class="sw ft"></span>Fine-tuned (FT)</li>
+      <li><span class="sw ours"></span>TransferBreaker</li>
+      <li><span class="sw hollow"></span>clean → filled: base-model attack</li>
+    </ul>
+    <div class="chart-grid">
+      <figure><svg viewBox="0 0 400 250" role="img" aria-labelledby="dt-Polish">
+<title id="dt-Polish">Polish: WER of fine-tuned models and TransferBreaker on clean and base-model adversarial audio</title>
+<text class="panel-title" x="0" y="16">Polish</text>
+<line class="ax-base" x1="140.0" x2="140.0" y1="32" y2="228"/>
+<text class="tick" x="140.0" y="242" text-anchor="middle">0</text>
+<line class="ax" x1="175.0" x2="175.0" y1="32" y2="228"/>
+<line class="ax" x1="210.0" x2="210.0" y1="32" y2="228"/>
+<text class="tick" x="210.0" y="242" text-anchor="middle">40</text>
+<line class="ax" x1="245.0" x2="245.0" y1="32" y2="228"/>
+<line class="ax" x1="280.0" x2="280.0" y1="32" y2="228"/>
+<text class="tick" x="280.0" y="242" text-anchor="middle">80</text>
+<line class="ax" x1="315.0" x2="315.0" y1="32" y2="228"/>
+<line class="ax" x1="350.0" x2="350.0" y1="32" y2="228"/>
+<text class="tick" x="350.0" y="242" text-anchor="middle">120</text>
+<text class="tick" x="350" y="16" text-anchor="end">WER %</text>
+<text class="rowlab" x="0" y="63.0">Whisper Medium</text>
+<line class="seg-ft" x1="156.8" x2="291.7" y1="51.0" y2="51.0"/>
+<circle class="dot-clean ft" cx="156.8" cy="51.0" r="4"/>
+<circle class="dot-adv ft" cx="291.7" cy="51.0" r="4.5"/>
+<text class="val ft" x="299.7" y="54.5">86.7</text>
+<line class="seg-ours" x1="161.0" x2="182.3" y1="67.0" y2="67.0"/>
+<circle class="dot-clean ours" cx="161.0" cy="67.0" r="4"/>
+<circle class="dot-adv ours" cx="182.3" cy="67.0" r="4.5"/>
+<text class="val ours" x="190.3" y="70.5">24.2</text>
+<text class="rowlab" x="0" y="109.0">Wav2Vec2 XLSR</text>
+<line class="seg-ft" x1="161.3" x2="290.9" y1="97.0" y2="97.0"/>
+<circle class="dot-clean ft" cx="161.3" cy="97.0" r="4"/>
+<circle class="dot-adv ft" cx="290.9" cy="97.0" r="4.5"/>
+<text class="val ft" x="298.9" y="100.5">86.2</text>
+<line class="seg-ours" x1="169.4" x2="183.4" y1="113.0" y2="113.0"/>
+<circle class="dot-clean ours" cx="169.4" cy="113.0" r="4"/>
+<circle class="dot-adv ours" cx="183.4" cy="113.0" r="4.5"/>
+<text class="val ours" x="191.4" y="116.5">24.8</text>
+<text class="rowlab" x="0" y="155.0">MMS 1B</text>
+<line class="seg-ft" x1="155.6" x2="287.0" y1="143.0" y2="143.0"/>
+<circle class="dot-clean ft" cx="155.6" cy="143.0" r="4"/>
+<circle class="dot-adv ft" cx="287.0" cy="143.0" r="4.5"/>
+<text class="val ft" x="295.0" y="146.5">84.0</text>
+<line class="seg-ours" x1="158.7" x2="170.1" y1="159.0" y2="159.0"/>
+<circle class="dot-clean ours" cx="158.7" cy="159.0" r="4"/>
+<circle class="dot-adv ours" cx="170.1" cy="159.0" r="4.5"/>
+<text class="val ours" x="178.1" y="162.5">17.2</text>
+<text class="rowlab" x="0" y="201.0">Whisper V3 Turbo</text>
+<line class="seg-ft" x1="156.8" x2="259.7" y1="189.0" y2="189.0"/>
+<circle class="dot-clean ft" cx="156.8" cy="189.0" r="4"/>
+<circle class="dot-adv ft" cx="259.7" cy="189.0" r="4.5"/>
+<text class="val ft" x="267.7" y="192.5">68.4</text>
+<line class="seg-ours" x1="160.7" x2="176.4" y1="205.0" y2="205.0"/>
+<circle class="dot-clean ours" cx="160.7" cy="205.0" r="4"/>
+<circle class="dot-adv ours" cx="176.4" cy="205.0" r="4.5"/>
+<text class="val ours" x="184.4" y="208.5">20.8</text>
+</svg></figure>
+      <figure><svg viewBox="0 0 400 250" role="img" aria-labelledby="dt-Portuguese">
+<title id="dt-Portuguese">Portuguese: WER of fine-tuned models and TransferBreaker on clean and base-model adversarial audio</title>
+<text class="panel-title" x="0" y="16">Portuguese</text>
+<line class="ax-base" x1="140.0" x2="140.0" y1="32" y2="228"/>
+<text class="tick" x="140.0" y="242" text-anchor="middle">0</text>
+<line class="ax" x1="175.0" x2="175.0" y1="32" y2="228"/>
+<line class="ax" x1="210.0" x2="210.0" y1="32" y2="228"/>
+<text class="tick" x="210.0" y="242" text-anchor="middle">40</text>
+<line class="ax" x1="245.0" x2="245.0" y1="32" y2="228"/>
+<line class="ax" x1="280.0" x2="280.0" y1="32" y2="228"/>
+<text class="tick" x="280.0" y="242" text-anchor="middle">80</text>
+<line class="ax" x1="315.0" x2="315.0" y1="32" y2="228"/>
+<line class="ax" x1="350.0" x2="350.0" y1="32" y2="228"/>
+<text class="tick" x="350.0" y="242" text-anchor="middle">120</text>
+<text class="tick" x="350" y="16" text-anchor="end">WER %</text>
+<text class="rowlab" x="0" y="63.0">Whisper Medium</text>
+<line class="seg-ft" x1="161.9" x2="286.3" y1="51.0" y2="51.0"/>
+<circle class="dot-clean ft" cx="161.9" cy="51.0" r="4"/>
+<circle class="dot-adv ft" cx="286.3" cy="51.0" r="4.5"/>
+<text class="val ft" x="294.3" y="54.5">83.6</text>
+<line class="seg-ours" x1="166.4" x2="178.0" y1="67.0" y2="67.0"/>
+<circle class="dot-clean ours" cx="166.4" cy="67.0" r="4"/>
+<circle class="dot-adv ours" cx="178.0" cy="67.0" r="4.5"/>
+<text class="val ours" x="186.0" y="70.5">21.7</text>
+<text class="rowlab" x="0" y="109.0">Wav2Vec2 XLSR</text>
+<line class="seg-ft" x1="174.7" x2="332.3" y1="97.0" y2="97.0"/>
+<circle class="dot-clean ft" cx="174.7" cy="97.0" r="4"/>
+<circle class="dot-adv ft" cx="332.3" cy="97.0" r="4.5"/>
+<text class="val ft" x="340.3" y="100.5">109.9</text>
+<line class="seg-ours" x1="181.8" x2="197.2" y1="113.0" y2="113.0"/>
+<circle class="dot-clean ours" cx="181.8" cy="113.0" r="4"/>
+<circle class="dot-adv ours" cx="197.2" cy="113.0" r="4.5"/>
+<text class="val ours" x="205.2" y="116.5">32.7</text>
+<text class="rowlab" x="0" y="155.0">MMS 1B</text>
+<line class="seg-ft" x1="164.8" x2="311.3" y1="143.0" y2="143.0"/>
+<circle class="dot-clean ft" cx="164.8" cy="143.0" r="4"/>
+<circle class="dot-adv ft" cx="311.3" cy="143.0" r="4.5"/>
+<text class="val ft" x="319.3" y="146.5">97.9</text>
+<line class="seg-ours" x1="168.7" x2="180.4" y1="159.0" y2="159.0"/>
+<circle class="dot-clean ours" cx="168.7" cy="159.0" r="4"/>
+<circle class="dot-adv ours" cx="180.4" cy="159.0" r="4.5"/>
+<text class="val ours" x="188.4" y="162.5">23.1</text>
+<text class="rowlab" x="0" y="201.0">Whisper V3 Turbo</text>
+<line class="seg-ft" x1="162.1" x2="272.6" y1="189.0" y2="189.0"/>
+<circle class="dot-clean ft" cx="162.1" cy="189.0" r="4"/>
+<circle class="dot-adv ft" cx="272.6" cy="189.0" r="4.5"/>
+<text class="val ft" x="280.6" y="192.5">75.8</text>
+<line class="seg-ours" x1="162.2" x2="173.8" y1="205.0" y2="205.0"/>
+<circle class="dot-clean ours" cx="162.2" cy="205.0" r="4"/>
+<circle class="dot-adv ours" cx="173.8" cy="205.0" r="4.5"/>
+<text class="val ours" x="181.8" y="208.5">19.3</text>
+</svg></figure>
+      <figure><svg viewBox="0 0 400 250" role="img" aria-labelledby="dt-Arabic">
+<title id="dt-Arabic">Arabic: WER of fine-tuned models and TransferBreaker on clean and base-model adversarial audio</title>
+<text class="panel-title" x="0" y="16">Arabic</text>
+<line class="ax-base" x1="140.0" x2="140.0" y1="32" y2="228"/>
+<text class="tick" x="140.0" y="242" text-anchor="middle">0</text>
+<line class="ax" x1="175.0" x2="175.0" y1="32" y2="228"/>
+<line class="ax" x1="210.0" x2="210.0" y1="32" y2="228"/>
+<text class="tick" x="210.0" y="242" text-anchor="middle">40</text>
+<line class="ax" x1="245.0" x2="245.0" y1="32" y2="228"/>
+<line class="ax" x1="280.0" x2="280.0" y1="32" y2="228"/>
+<text class="tick" x="280.0" y="242" text-anchor="middle">80</text>
+<line class="ax" x1="315.0" x2="315.0" y1="32" y2="228"/>
+<line class="ax" x1="350.0" x2="350.0" y1="32" y2="228"/>
+<text class="tick" x="350.0" y="242" text-anchor="middle">120</text>
+<text class="tick" x="350" y="16" text-anchor="end">WER %</text>
+<text class="rowlab" x="0" y="63.0">Whisper Medium</text>
+<line class="seg-ft" x1="183.2" x2="332.5" y1="51.0" y2="51.0"/>
+<circle class="dot-clean ft" cx="183.2" cy="51.0" r="4"/>
+<circle class="dot-adv ft" cx="332.5" cy="51.0" r="4.5"/>
+<text class="val ft" x="340.5" y="54.5">110.0</text>
+<line class="seg-ours" x1="185.8" x2="203.9" y1="67.0" y2="67.0"/>
+<circle class="dot-clean ours" cx="185.8" cy="67.0" r="4"/>
+<circle class="dot-adv ours" cx="203.9" cy="67.0" r="4.5"/>
+<text class="val ours" x="211.9" y="70.5">36.5</text>
+<text class="rowlab" x="0" y="109.0">Wav2Vec2 XLSR</text>
+<line class="seg-ft" x1="180.1" x2="323.9" y1="97.0" y2="97.0"/>
+<circle class="dot-clean ft" cx="180.1" cy="97.0" r="4"/>
+<circle class="dot-adv ft" cx="323.9" cy="97.0" r="4.5"/>
+<text class="val ft" x="331.9" y="100.5">105.1</text>
+<line class="seg-ours" x1="186.2" x2="204.4" y1="113.0" y2="113.0"/>
+<circle class="dot-clean ours" cx="186.2" cy="113.0" r="4"/>
+<circle class="dot-adv ours" cx="204.4" cy="113.0" r="4.5"/>
+<text class="val ours" x="212.4" y="116.5">36.8</text>
+<text class="rowlab" x="0" y="155.0">MMS 1B</text>
+<line class="seg-ft" x1="183.2" x2="310.3" y1="143.0" y2="143.0"/>
+<circle class="dot-clean ft" cx="183.2" cy="143.0" r="4"/>
+<circle class="dot-adv ft" cx="310.3" cy="143.0" r="4.5"/>
+<text class="val ft" x="318.3" y="146.5">97.3</text>
+<line class="seg-ours" x1="189.9" x2="208.1" y1="159.0" y2="159.0"/>
+<circle class="dot-clean ours" cx="189.9" cy="159.0" r="4"/>
+<circle class="dot-adv ours" cx="208.1" cy="159.0" r="4.5"/>
+<text class="val ours" x="216.1" y="162.5">38.9</text>
+<text class="rowlab" x="0" y="201.0">Whisper V3 Turbo</text>
+<line class="seg-ft" x1="183.6" x2="325.7" y1="189.0" y2="189.0"/>
+<circle class="dot-clean ft" cx="183.6" cy="189.0" r="4"/>
+<circle class="dot-adv ft" cx="325.7" cy="189.0" r="4.5"/>
+<text class="val ft" x="333.7" y="192.5">106.1</text>
+<line class="seg-ours" x1="186.0" x2="206.5" y1="205.0" y2="205.0"/>
+<circle class="dot-clean ours" cx="186.0" cy="205.0" r="4"/>
+<circle class="dot-adv ours" cx="206.5" cy="205.0" r="4.5"/>
+<text class="val ours" x="214.5" y="208.5">38.0</text>
+</svg></figure>
+    </div>
+    <figcaption>Data from Table 1 of the paper. Common Voice 24 test sets, untargeted momentum-PGD on the base model at 27 dB SNR. WER can exceed 100% because insertions count as errors.</figcaption>
+
+    <div class="two-col" style="margin-top:44px">
+      <div>
+        <h3 style="margin-bottom:14px">Threat model</h3>
+        <ol class="flow">
+          <li><span class="step">01</span><div><b>A public base model is fine-tuned privately</b><p>An organization adapts Whisper, Wav2Vec2 or MMS to its language and deploys it as a black box.</p></div></li>
+          <li><span class="step">02</span><div><b>The attacker only has the base model</b><p>Full white-box access to the public weights, no queries to the deployed model.</p></div></li>
+          <li><span class="step">03</span><div><b>The perturbation transfers</b><p>δ is optimized on the base model and played to the target unchanged. It still breaks transcription.</p></div></li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="margin-bottom:14px">What an attacked Whisper writes</h3>
+        <div class="transcript">
+          <div class="row"><span class="who">Reference (Portuguese)</span><span class="ref">O comboio chegou à estação com dez minutos de atraso.</span></div>
+          <div class="row"><span class="who">Transcript under attack</span><span class="adv">Legendas pela comunidade Amara.org. Obrigado por assistir.</span></div>
+          <p class="note">Autoregressive decoders fall back on their language prior and produce fluent, unrelated text, so nothing in the output signals that an error happened. CTC models (Wav2Vec2, MMS) fail differently, splitting words into fragments.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="method">
+    <div class="section-head">
+      <p class="eyebrow">Method</p>
+      <h2>Three parts, one fine-tuning objective</h2>
+      <p class="lede">TransferBreaker fine-tunes the target on a mix of clean audio and two kinds of adversarial audio, and anchors the target's latent space to the frozen base model.</p>
+    </div>
+    <figure style="margin:0">
+      <div class="plate overview-plate"><img src="static/images/transferbreaker_overview.webp" alt="TransferBreaker framework. Left: Base perturbations are generated with PGD on the frozen base model; HybridGrad perturbations combine base and target gradients. Right: training loop with task loss on clean and perturbed inputs plus Latent Jacobian Regularization between the base model's clean latent and the target model's adversarial latent." width="2048" height="1134"></div>
+      <figcaption><b>Figure 2.</b> Left: perturbation generation. Right: the training loop, with task loss (CTC or cross-entropy) and Latent Jacobian Regularization.</figcaption>
+    </figure>
+
+    <div class="components">
+      <div class="component">
+        <span class="tag">Base-AFT</span>
+        <h3>Base Adversarial Fine-Tuning</h3>
+        <p>Adversarial examples are generated against the frozen base model, the same model the attacker uses. Training then targets the perturbation directions that actually transfer, instead of the whole perturbation space that standard AFT tries to cover.</p>
+        <div class="eq">\[ \delta_{\text{base}} = \arg\max_{\|\delta\|_p \le \epsilon} \mathcal{L}\big(f_b(x+\delta), y\big) \]</div>
+      </div>
+      <div class="component">
+        <span class="tag">LJ-Regularization</span>
+        <h3>Latent Jacobian Regularization</h3>
+        <p>Adversarial character errors grow with the distance between clean and adversarial latents. LJR pulls the target's latent for perturbed audio toward the base model's latent for clean audio.</p>
+        <div class="eq eq-ljr">\[ \mathcal{L}_{\text{LJR}} = \tfrac{1}{d}\,\big\| h_t(x+\delta) - h_b(x) \big\|_2^2 \]</div>
+      </div>
+      <div class="component">
+        <span class="tag">HybridGrad-AFT</span>
+        <h3>Hybrid-gradient perturbations</h3>
+        <p>Against an adaptive attacker who trains a surrogate with the same recipe, PGD steps mix normalized base and target gradients. Early steps follow the base model and later steps shift toward the target, focusing training on directions shared by both.</p>
+        <div class="eq">\[ g_H^{(j)} = (1-\gamma t_j)\,\hat g_b^{(j)} + \gamma t_j\,\hat g_t^{(j)}, \quad t_j = \tfrac{j+1}{n} \]</div>
+      </div>
+    </div>
+
+    <div class="objective">
+      <p class="eyebrow" style="color:var(--defense)">Training objective</p>
+      <div class="eq">\[ \mathcal{L}_{\text{Total}} = \mathcal{L}\big(f_t(x), y\big) + \lambda_1\,\mathcal{L}\big(f_t(x+\delta), y\big) + \lambda_2\,\tfrac{1}{d}\big\|h_t(x+\delta) - h_b(x)\big\|_2^2 \]</div>
+      <div class="eq">\[ \delta = I\,\delta_{\text{hybrid}} + (1-I)\,\delta_{\text{base}}, \qquad I \sim \text{Bernoulli}(0.5) \]</div>
+      <p>Defaults: \(\lambda_1 = 4\), \(\lambda_2 = 2.5\), \(\gamma = 0.5\). Training perturbations use 10 PGD steps at 22 dB SNR. The method is architecture-agnostic: cross-entropy for Whisper, CTC for Wav2Vec2 and MMS.</p>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="section-head">
+      <p class="eyebrow">Results</p>
+      <h2>Lowest adversarial error on every model and language</h2>
+      <p class="lede">Averaged over 12 model–language pairs. TransferBreaker gives up 2.5 points of clean WER against plain fine-tuning and is still better on clean audio than standard adversarial fine-tuning.</p>
+    </div>
+
+    <div class="two-col">
+      <figure style="margin:0" class="chart-grid"><svg viewBox="0 0 330 190" role="img" aria-labelledby="avg-t">
+<title id="avg-t">Average WER across 3 languages and 4 backbones</title>
+<text class="panel-title" x="0" y="16" style="font-size:13px">Clean audio</text>
+<text class="rowlab" x="0" y="37">Fine-tuned</text>
+<rect class="bar-ft" x="112" y="26" width="29.2" height="14" rx="2"/>
+<text class="val ft" x="147.2" y="37">16.4</text>
+<text class="rowlab" x="0" y="57">Standard AFT</text>
+<rect class="bar-std" x="112" y="46" width="36.1" height="14" rx="2"/>
+<text class="val " style="fill:var(--muted)" x="154.1" y="57">20.3</text>
+<text class="rowlab" x="0" y="77">TransferBreaker</text>
+<rect class="bar-ours" x="112" y="66" width="33.6" height="14" rx="2"/>
+<text class="val ours" x="151.6" y="77">18.9</text>
+<text class="panel-title" x="0" y="102" style="font-size:13px">Base-model attack</text>
+<text class="rowlab" x="0" y="123">Fine-tuned</text>
+<rect class="bar-ft" x="112" y="112" width="164.8" height="14" rx="2"/>
+<text class="val ft" x="282.8" y="123">92.6</text>
+<text class="rowlab" x="0" y="143">Standard AFT</text>
+<rect class="bar-std" x="112" y="132" width="76.2" height="14" rx="2"/>
+<text class="val " style="fill:var(--muted)" x="194.2" y="143">42.8</text>
+<text class="rowlab" x="0" y="163">TransferBreaker</text>
+<rect class="bar-ours" x="112" y="152" width="49.5" height="14" rx="2"/>
+<text class="val ours" x="167.5" y="163">27.8</text>
+</svg></figure>
+      <div class="prose" style="font-size:0.98rem">
+        <p>Standard adversarial fine-tuning (Std-AFT) aims to achieve robustness across the entire perturbation space. For long, large-vocabulary transcriptions this objective is too broad and over-constrains the model, so attacks transferred from the base model still reach 42.8% WER.</p>
+        <p>Training on base-model perturbations matches the defense to the attacker's actual starting point. Even with twice the epochs, Std-AFT stays well behind Base-AFT (41.5 vs. 22.4 adversarial WER on Polish Whisper Medium).</p>
+      </div>
+    </div>
+
+    <h3 style="margin:40px 0 14px">Full results (Table 1)</h3>
+    <div class="tabs">
+      <input type="radio" name="lang" id="t-pl" checked>
+      <input type="radio" name="lang" id="t-pt">
+      <input type="radio" name="lang" id="t-ar">
+      <div class="tab-labels" role="presentation">
+        <label for="t-pl">Polish</label>
+        <label for="t-pt">Portuguese</label>
+        <label for="t-ar">Arabic</label>
+      </div>
+      <div class="tab-panels">
+        <div class="tab-panel p-pl"><div class="table-wrap"><table><thead><tr class="grp"><th></th><th></th><th class="gap"></th><th colspan="4">Whisper Medium</th><th class="gap"></th><th colspan="4">Wav2Vec2 Large XLSR</th><th class="gap"></th><th colspan="4">MMS 1B</th><th class="gap"></th><th colspan="4">Whisper Large V3 Turbo</th></tr><tr><th style="text-align:left">Setup</th><th style="text-align:left">Metric</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th></tr></thead><tbody><tr class="first"><th>Clean</th><th class="sub">WER</th><td class="gap"></td><td class="">15.3</td><td class="">9.6</td><td class="">12.9</td><td class="ours">12.0</td><td class="gap"></td><td class="">18.8</td><td class="">12.2</td><td class="">17.3</td><td class="ours">16.8</td><td class="gap"></td><td class="">12.9</td><td class="">8.9</td><td class="">12.4</td><td class="ours">10.7</td><td class="gap"></td><td class="">13.4</td><td class="">9.6</td><td class="">10.8</td><td class="ours">11.8</td></tr><tr class=""><th></th><th class="sub">CER</th><td class="gap"></td><td class="">5.9</td><td class="">2.7</td><td class="">4.2</td><td class="ours">3.8</td><td class="gap"></td><td class="">4.4</td><td class="">3.0</td><td class="">4.5</td><td class="ours">4.2</td><td class="gap"></td><td class="">3.1</td><td class="">2.1</td><td class="">3.2</td><td class="ours">2.6</td><td class="gap"></td><td class="">4.3</td><td class="">2.6</td><td class="">3.3</td><td class="ours">3.7</td></tr><tr class="first adv-row"><th>Base-Adv</th><th class="sub">WER</th><td class="gap"></td><td class="">118.1</td><td class="">86.7</td><td class="">44.0</td><td class="ours best">24.2</td><td class="gap"></td><td class="">102.0</td><td class="">86.2</td><td class="">33.7</td><td class="ours best">24.8</td><td class="gap"></td><td class="">104.7</td><td class="">84.0</td><td class="">28.7</td><td class="ours best">17.2</td><td class="gap"></td><td class="">128.0</td><td class="">68.4</td><td class="">32.2</td><td class="ours best">20.8</td></tr><tr class="adv-row"><th></th><th class="sub">CER</th><td class="gap"></td><td class="">83.2</td><td class="">46.0</td><td class="">22.5</td><td class="ours best">9.7</td><td class="gap"></td><td class="">54.7</td><td class="">46.2</td><td class="">10.3</td><td class="ours best">6.9</td><td class="gap"></td><td class="">63.7</td><td class="">44.3</td><td class="">8.8</td><td class="ours best">4.8</td><td class="gap"></td><td class="">78.8</td><td class="">32.8</td><td class="">14.2</td><td class="ours best">7.8</td></tr></tbody></table></div></div>
+<div class="tab-panel p-pt"><div class="table-wrap"><table><thead><tr class="grp"><th></th><th></th><th class="gap"></th><th colspan="4">Whisper Medium</th><th class="gap"></th><th colspan="4">Wav2Vec2 Large XLSR</th><th class="gap"></th><th colspan="4">MMS 1B</th><th class="gap"></th><th colspan="4">Whisper Large V3 Turbo</th></tr><tr><th style="text-align:left">Setup</th><th style="text-align:left">Metric</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th></tr></thead><tbody><tr class="first"><th>Clean</th><th class="sub">WER</th><td class="gap"></td><td class="">22.2</td><td class="">12.5</td><td class="">16.1</td><td class="ours">15.1</td><td class="gap"></td><td class="">30.0</td><td class="">19.8</td><td class="">26.4</td><td class="ours">23.9</td><td class="gap"></td><td class="">19.8</td><td class="">14.2</td><td class="">18.2</td><td class="ours">16.4</td><td class="gap"></td><td class="">16.9</td><td class="">12.6</td><td class="">12.9</td><td class="ours">12.7</td></tr><tr class=""><th></th><th class="sub">CER</th><td class="gap"></td><td class="">7.0</td><td class="">3.7</td><td class="">5.5</td><td class="ours">4.8</td><td class="gap"></td><td class="">7.8</td><td class="">5.2</td><td class="">7.7</td><td class="ours">6.7</td><td class="gap"></td><td class="">5.2</td><td class="">3.7</td><td class="">4.9</td><td class="ours">4.3</td><td class="gap"></td><td class="">5.8</td><td class="">4.1</td><td class="">4.3</td><td class="ours">4.1</td></tr><tr class="first adv-row"><th>Base-Adv</th><th class="sub">WER</th><td class="gap"></td><td class="">147.9</td><td class="">83.6</td><td class="">42.9</td><td class="ours best">21.7</td><td class="gap"></td><td class="">117.2</td><td class="">109.9</td><td class="">41.9</td><td class="ours best">32.7</td><td class="gap"></td><td class="">171.0</td><td class="">97.9</td><td class="">34.5</td><td class="ours best">23.1</td><td class="gap"></td><td class="">158.6</td><td class="">75.8</td><td class="">45.3</td><td class="ours best">19.3</td></tr><tr class="adv-row"><th></th><th class="sub">CER</th><td class="gap"></td><td class="">86.7</td><td class="">44.7</td><td class="">21.1</td><td class="ours best">8.2</td><td class="gap"></td><td class="">62.6</td><td class="">59.3</td><td class="">14.1</td><td class="ours best">10.7</td><td class="gap"></td><td class="">84.9</td><td class="">52.5</td><td class="">11.5</td><td class="ours best">7.1</td><td class="gap"></td><td class="">89.1</td><td class="">42.0</td><td class="">18.6</td><td class="ours best">7.2</td></tr></tbody></table></div></div>
+<div class="tab-panel p-ar"><div class="table-wrap"><table><thead><tr class="grp"><th></th><th></th><th class="gap"></th><th colspan="4">Whisper Medium</th><th class="gap"></th><th colspan="4">Wav2Vec2 Large XLSR</th><th class="gap"></th><th colspan="4">MMS 1B</th><th class="gap"></th><th colspan="4">Whisper Large V3 Turbo</th></tr><tr><th style="text-align:left">Setup</th><th style="text-align:left">Metric</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th class="">Base</th><th class="">FT</th><th class="">Std-AFT</th><th class="ours">Ours</th></tr></thead><tbody><tr class="first"><th>Clean</th><th class="sub">WER</th><td class="gap"></td><td class="">38.4</td><td class="">24.7</td><td class="">28.1</td><td class="ours">26.2</td><td class="gap"></td><td class="">35.0</td><td class="">22.9</td><td class="">28.2</td><td class="ours">26.4</td><td class="gap"></td><td class="">34.1</td><td class="">24.7</td><td class="">31.0</td><td class="ours">28.5</td><td class="gap"></td><td class="">37.2</td><td class="">24.9</td><td class="">28.8</td><td class="ours">26.3</td></tr><tr class=""><th></th><th class="sub">CER</th><td class="gap"></td><td class="">11.0</td><td class="">6.4</td><td class="">8.5</td><td class="ours">8.3</td><td class="gap"></td><td class="">8.3</td><td class="">5.4</td><td class="">6.8</td><td class="ours">6.2</td><td class="gap"></td><td class="">8.1</td><td class="">5.9</td><td class="">7.4</td><td class="ours">6.6</td><td class="gap"></td><td class="">9.7</td><td class="">6.2</td><td class="">7.8</td><td class="ours">7.2</td></tr><tr class="first adv-row"><th>Base-Adv</th><th class="sub">WER</th><td class="gap"></td><td class="">164.2</td><td class="">110.0</td><td class="">58.4</td><td class="ours best">36.5</td><td class="gap"></td><td class="">124.9</td><td class="">105.1</td><td class="">48.5</td><td class="ours best">36.8</td><td class="gap"></td><td class="">136.4</td><td class="">97.3</td><td class="">50.9</td><td class="ours best">38.9</td><td class="gap"></td><td class="">158.4</td><td class="">106.1</td><td class="">52.6</td><td class="ours best">38.0</td></tr><tr class="adv-row"><th></th><th class="sub">CER</th><td class="gap"></td><td class="">85.2</td><td class="">56.5</td><td class="">27.1</td><td class="ours best">12.2</td><td class="gap"></td><td class="">67.3</td><td class="">53.3</td><td class="">14.3</td><td class="ours best">10.6</td><td class="gap"></td><td class="">66.5</td><td class="">48.4</td><td class="">14.1</td><td class="ours best">10.7</td><td class="gap"></td><td class="">79.7</td><td class="">53.6</td><td class="">20.5</td><td class="ours best">11.8</td></tr></tbody></table></div></div>
+      </div>
+    </div>
+    <p class="table-note">WER / CER in %, lower is better. Base = pretrained model, FT = fine-tuned, Std-AFT = standard adversarial fine-tuning. Base-Adv rows (shaded) are adversarial examples crafted on the base model and transferred to each target. Underline marks the best fine-tuned variant under attack.</p>
+  </section>
+
+  <section id="adaptive">
+    <div class="section-head">
+      <p class="eyebrow">Adaptive attacks</p>
+      <h2>Holding up when the attacker knows the defense</h2>
+      <p class="lede">The attacker applies the full TransferBreaker recipe to their own data (Multilingual LibriSpeech) to build a surrogate, then transfers attacks from it. HybridGrad-AFT is what closes most of this gap.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr class="grp"><th></th><th class="gap"></th><th colspan="3">Whisper Medium</th><th class="gap"></th><th colspan="3">Wav2Vec2 Large XLSR</th><th class="gap"></th><th colspan="3">MMS 1B</th></tr>
+          <tr><th style="text-align:left">Surrogate-Adv WER</th><th class="gap"></th><th>Base-AFT</th><th>+Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th>Base-AFT</th><th>+Std-AFT</th><th class="ours">Ours</th><th class="gap"></th><th>Base-AFT</th><th>+Std-AFT</th><th class="ours">Ours</th></tr>
+        </thead>
+        <tbody>
+          <tr class="first"><th>Polish</th><td class="gap"></td><td>57.6</td><td>46.8</td><td class="ours best">44.1</td><td class="gap"></td><td>54.2</td><td>44.7</td><td class="ours best">40.7</td><td class="gap"></td><td>48.6</td><td>38.0</td><td class="ours best">37.2</td></tr>
+          <tr class="first"><th>Portuguese</th><td class="gap"></td><td>56.4</td><td>46.3</td><td class="ours best">44.7</td><td class="gap"></td><td>62.8</td><td>51.9</td><td class="ours best">48.9</td><td class="gap"></td><td>60.3</td><td>43.7</td><td class="ours best">42.8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">From Table 2. Base-AFT alone suffers under surrogate attacks; adding Std-AFT helps but costs base-attack robustness. Against a stronger ensemble surrogate attack (MI-CWA), TransferBreaker rises only 2–3 WER points. Under a full white-box attack on the target it matches Std-AFT within 0.6 WER.</p>
+  </section>
+
+  <section id="findings">
+    <div class="section-head">
+      <p class="eyebrow">Further analysis</p>
+      <h2>What else the paper shows</h2>
+    </div>
+    <div class="findings">
+      <figure class="finding">
+        <div class="plate"><img src="static/images/fig4_finetuning_scale.svg" alt="Line charts for Whisper Medium and Wav2Vec2 Large XLSR: clean WER falls from about 12-15% to 5-7% as fine-tuning data grows from 30 to 1,000 hours, while base-model adversarial WER stays near 82-86%." width="2969" height="1542"></div>
+        <h3>More data does not fix it</h3>
+        <p>Fine-tuning on up to 1,000 hours of Polish ParlaSpeech improves clean WER steadily, but adversarial WER drops only 4–5 points and stays near 82%. These results suggest that adversarial transferability is a fundamental vulnerability rather than a consequence of insufficient fine-tuning data.</p>
+      </figure>
+      <figure class="finding">
+        <div class="plate"><img src="static/images/fig5_snr.svg" alt="Adversarial WER versus attack SNR from 17 to 37 dB on Polish. Fine-tuned models range from about 104-114% down to 56-61%; TransferBreaker stays between about 36% and 18%." width="3466" height="1423"></div>
+        <h3>Robust across attack strengths</h3>
+        <p>On Polish speech using Whisper Medium and Wav2Vec2 Large XLSR, TransferBreaker keeps adversarial WER between roughly 18% and 36% across SNR constraints from 17 to 37 dB, while ordinarily fine-tuned models reach above 100%.</p>
+      </figure>
+      <figure class="finding">
+        <div class="plate"><img src="static/images/fig3_latent_distance.svg" alt="Scatter plots for Whisper Medium and Wav2Vec2 Large XLSR showing adversarial CER rising linearly with clean-to-adversarial RMS latent distance." width="2880" height="1298"></div>
+        <h3>Why regularize the latent space</h3>
+        <p>On Base-AFT models, utterances whose latent representation moves further under attack have higher adversarial CER. LJR targets this displacement directly and lowers measured latent sensitivity by roughly 1.8× to 9.5× across backbones.</p>
+      </figure>
+    </div>
+    <div class="findings" style="margin-top:44px">
+      <div class="finding">
+        <h3>Very low-resource languages</h3>
+        <p>With about 2.5 hours of Finnish and 2.3 hours of Vietnamese (Whisper Medium), the gains hold.</p>
+        <div class="table-wrap" style="border-width:1px">
+          <table class="mini-table">
+            <thead><tr><th style="text-align:left">Base-Adv WER</th><th>FT</th><th class="ours">Ours</th></tr></thead>
+            <tbody>
+              <tr class="first"><th>Finnish</th><td>96.3</td><td class="ours">26.0</td></tr>
+              <tr class="first"><th>Vietnamese</th><td>94.3</td><td class="ours">34.6</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="finding">
+        <h3>Compared with purification</h3>
+        <p>Diffusion purification raises clean WER on Portuguese (Whisper Medium) to 29.4 and still leaves 54.4 under attack. A CleanUNet denoiser keeps clean WER but leaves 62.5 under attack. TransferBreaker: 15.1 clean, 21.7 under attack.</p>
+      </div>
+      <div class="finding">
+        <h3>Training cost</h3>
+        <p>About 1.8× the training time per epoch of standard AFT on a single RTX 4090 (5.2 h vs. 2.9 h for Whisper Medium on 30 h of audio). The frozen base model is only needed during training, so inference is unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="bibtex">
+    <div class="section-head">
+      <p class="eyebrow">Citation</p>
+      <h2>BibTeX</h2>
+    </div>
+    <div class="bib">
+      <div class="bib-head"><span class="eyebrow">OpenReview</span><button class="copy" type="button" id="copy-bib">Copy</button></div>
+<pre id="bib-text">@inproceedings{
+nafez2026breaking,
+title={Breaking Adversarial Transferability in Fine-Tuned Speech Recognition},
+author={Mojtaba Nafez and Aref Mousavi and Mohammad Ebrahim Mahdavi and Mobina Poulaei and Kiarash Kiani Feriz and Mohammad Hossein Rohban},
+booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+year={2026},
+url={https://openreview.net/forum?id=Hk5S6s2xN9}
+}</pre>
+    </div>
+  </section>
+
+  <footer>
+    <p>This work was funded in part by the Swiss National Science Foundation under the ERC-Advanced grant BALM (SNSF Agreement #MB25.00024).</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  // Waveform band: a synthetic utterance with the adversarial perturbation riding on it.
+  var canvas = document.getElementById("wave");
+  if (!canvas) return;
+  function rand(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+  function draw() {
+    var css = getComputedStyle(document.documentElement);
+    var ink = css.getPropertyValue("--ink").trim() || "#15202b";
+    var atk = css.getPropertyValue("--attack").trim() || "#d36a14";
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var mid = h / 2, N = Math.max(300, Math.floor(w / 1.6));
+    // "words": syllable-like bursts
+    var words = [[0.04, 0.13], [0.16, 0.27], [0.31, 0.36], [0.40, 0.55], [0.60, 0.71], [0.75, 0.83], [0.86, 0.97]];
+    var r = rand(7);
+    var sig = [], i, t, env, k;
+    for (i = 0; i < N; i++) {
+      t = i / (N - 1); env = 0.04;
+      for (k = 0; k < words.length; k++) {
+        var a = words[k][0], b = words[k][1];
+        if (t > a && t < b) { var u = (t - a) / (b - a); env = Math.max(env, Math.pow(Math.sin(Math.PI * u), 1.4) * (0.55 + 0.45 * Math.sin(k * 2.1 + 1))); }
+      }
+      sig.push(env * (0.6 * Math.sin(i * 0.9) + 0.4 * Math.sin(i * 2.3 + 1.3)) * (0.75 + 0.25 * r()));
+    }
+    var rms = Math.sqrt(sig.reduce(function (s, v) { return s + v * v; }, 0) / N);
+    var eps = rms / Math.pow(10, 27 / 20); // 27 dB SNR amplitude bound
+    var amp = mid * 0.9;
+    // clean waveform as vertical strokes
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    for (i = 0; i < N; i++) { var x = (i / (N - 1)) * w, y = sig[i] * amp; ctx.moveTo(x, mid - Math.abs(y)); ctx.lineTo(x, mid + Math.abs(y)); }
+    ctx.stroke();
+    // perturbation, uniform over time, drawn x4 so it is visible
+    ctx.globalAlpha = 1; ctx.strokeStyle = atk; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    var r2 = rand(11);
+    for (i = 0; i < N; i++) {
+      var d = (r2() < 0.5 ? -1 : 1) * eps * 4 * amp * (0.6 + 0.4 * r2());
+      var xx = (i / (N - 1)) * w;
+      if (i === 0) ctx.moveTo(xx, mid + d); else ctx.lineTo(xx, mid + d);
+    }
+    ctx.stroke();
+  }
+  draw();
+  var tId; window.addEventListener("resize", function () { clearTimeout(tId); tId = setTimeout(draw, 120); });
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw); } catch (e) {}
+  try { new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch (e) {}
+
+  // Copy BibTeX
+  var btn = document.getElementById("copy-bib"), pre = document.getElementById("bib-text");
+  if (btn && pre) btn.addEventListener("click", function () {
+    var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1600); };
+    var select = function () { var rg = document.createRange(); rg.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(rg); btn.textContent = "Selected, press Ctrl+C"; };
+    try { navigator.clipboard.writeText(pre.textContent).then(done, select); } catch (e) { select(); }
+  });
+})();
+</script>
 </body>
 </html>
